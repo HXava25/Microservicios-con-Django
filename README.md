@@ -6,14 +6,31 @@ Implementación de laboratorio para la Semana 14: dos servicios Django independi
 
 ## Arquitectura
 
-```text
-Cliente externo
-  | POST /api/token/ (credenciales)       | GET /api/products/ (Bearer JWT)
-  v                                       v
-auth-service :8000  <--- GET /api/verify/ catalog-service :8000
-  | JWT HS256                             | JWT validado localmente
-  |                                        | PostgreSQL catálogo
-  PostgreSQL auth                         +-- auth-service (dependencia)
+```mermaid
+flowchart LR
+    client["Cliente externo"]
+
+    subgraph auth_domain["Autenticación"]
+        auth["Auth Service<br/>Django · :8000"]
+        auth_db[("PostgreSQL Auth<br/>authdb")]
+        auth -->|"usuarios / credenciales"| auth_db
+    end
+
+    subgraph catalog_domain["Catálogo"]
+        catalog["Catalog Service<br/>Django · :8000"]
+        catalog_db[("PostgreSQL Catálogo<br/>catalogdb")]
+        catalog -->|"productos"| catalog_db
+    end
+
+    client -->|"POST /api/token/<br/>credenciales"| auth
+    auth -->|"JWT firmado · HS256"| client
+    client -->|"GET /api/products/<br/>Authorization: Bearer JWT"| catalog
+    catalog -->|"GET /api/verify/<br/>Bearer JWT · X-Request-ID<br/>(GET /api/session/)"| auth
+    auth -->|"token válido / inválido"| catalog
+
+    probes["Health checks<br/>/health/ · /health/live/"]
+    probes -.-> auth
+    probes -.-> catalog
 ```
 
 Los servicios no comparten esquema ni credenciales de base de datos. El JWT firmado por Auth lleva `sub`, `iss`, `iat`, `exp` y `jti`; Catálogo comprueba firma, emisor y expiración antes de aceptar cualquier ruta `/api/`. `/health/` comprueba dependencias y `/health/live/` solo informa si el proceso está vivo.
