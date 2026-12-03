@@ -1,0 +1,8 @@
+Django==5.2.8
+djangorestframework==3.16.1
+django-prometheus==2.4.1
+dj-database-url==2.3.0
+gunicorn==23.0.0
+PyJWT==2.10.1
+psycopg[binary]==3.2.12
+requests==2.32.5

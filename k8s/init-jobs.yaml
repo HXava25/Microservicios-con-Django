@@ -1,0 +1,156 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: auth-init
+  namespace: microservices
+spec:
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: initialize
+          image: microservices-auth:local
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args: ["python manage.py migrate --noinput && python manage.py bootstrap_demo_user"]
+          env:
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: microservices-secrets
+                  key: django-secret-key
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: microservices-secrets
+                  key: jwt-secret
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: microservices-secrets
+                  key: auth-database-url
+            - name: DEMO_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: microservices-secrets
+                  key: bootstrap-username
+            - name: DEMO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: microservices-secrets
+                  key: bootstrap-password
+            - name: DJANGO_DEBUG
+              valueFrom:
+                configMapKeyRef:
+                  name: microservices-config
+                  key: DJANGO_DEBUG
+            - name: JWT_ISSUER
+              valueFrom:
+                configMapKeyRef:
+                  name: microservices-config
+                  key: JWT_ISSUER
+            - name: JWT_TTL_SECONDS
+              valueFrom:
+                configMapKeyRef:
+                  name: microservices-config
+                  key: JWT_TTL_SECONDS
+            - name: DJANGO_ALLOWED_HOSTS
+              valueFrom:
+                configMapKeyRef:
+                  name: microservices-config
+                  key: AUTH_ALLOWED_HOSTS
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catalog-init
+  namespace: microservices
+spec:
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: catalog-service
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: initialize
+          image: microservices-catalog:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "manage.py", "migrate", "--noinput"]
+          env:
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: microservices-secrets
+                  key: django-secret-key
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: microservices-secrets
+                  key: jwt-secret
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: microservices-secrets
+                  key: catalog-database-url
+            - name: DJANGO_DEBUG
+              valueFrom:
+                configMapKeyRef:
+                  name: microservices-config
+                  key: DJANGO_DEBUG
+            - name: JWT_ISSUER
+              valueFrom:
+                configMapKeyRef:
+                  name: microservices-config
+                  key: JWT_ISSUER
+            - name: AUTH_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: microservices-config
+                  key: AUTH_SERVICE_URL
+            - name: DJANGO_ALLOWED_HOSTS
+              valueFrom:
+                configMapKeyRef:
+                  name: microservices-config
+                  key: CATALOG_ALLOWED_HOSTS
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
